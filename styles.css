@@ -137,3 +137,7 @@ button { font: inherit; }
 .gt-icon { background: linear-gradient(145deg,#f7d98f,#9b5b20); color: #1b1308; font-size: 11px; }
 .vehicle-option:disabled { opacity: .58; cursor: wait; }
 .vehicle-option.vehicle-unavailable { opacity: .42; cursor: not-allowed; }
+
+/* Alpha 0.6 — GT remains selectable; indicate fallback distinctly if asset loading fails. */
+.vehicle-option.vehicle-fallback { border-color: rgba(230,176,91,.45); }
+.vehicle-option.vehicle-fallback small { color: #e0b879; }
