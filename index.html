@@ -5,9 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#080d16" />
   <meta name="description" content="CITY DRIVE — یک پروتوتایپ سه‌بعدی جهان‌باز برای مرورگر" />
-  <title>CITY DRIVE — Open World Alpha 0.4</title>
+  <title>CITY DRIVE — Open World Alpha 0.5</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="styles.css?v=0.4.0" />
+  <link rel="stylesheet" href="styles.css?v=0.5.0" />
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js"}}
+  </script>
 </head>
 <body>
   <main id="game-shell">
@@ -23,7 +26,7 @@
     <section id="start-screen" class="screen visible">
       <div class="start-backdrop"></div>
       <div class="start-content">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> OPEN WORLD PROJECT · ALPHA 0.4</div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> OPEN WORLD PROJECT · ALPHA 0.5</div>
         <h1>CITY<span>DRIVE</span></h1>
         <p class="start-lead">شهر منتظر توست.</p>
         <p class="start-description">ماشینت را انتخاب کن، پشت فرمان بنشین و در خیابان‌های شهر رانندگی کن. این نسخه روی کیفیت صحنه و جزئیات خودروها تمرکز دارد.</p>
@@ -38,11 +41,16 @@
             <span><strong>پراید ۱۳۱</strong><small>SAIPA PRIDE 131</small></span>
             <span class="vehicle-check">✓</span>
           </button>
+          <button class="vehicle-option" data-vehicle="gt" type="button" disabled title="در حال بارگذاری مدل سه‌بعدی">
+            <span class="vehicle-option-icon gt-icon">GT</span>
+            <span><strong>خودروی مسابقه‌ای GT</strong><small>UPLOADED GLB MODEL</small></span>
+            <span class="vehicle-check">✓</span>
+          </button>
         </div>
         <button id="start-button" class="primary-button">شروع رانندگی <span>←</span></button>
         <div class="start-footnote">کیفیت گرافیکی Ultra · هدف رندر تا 4K · رانندگی آزاد</div>
       </div>
-      <div class="start-bottom"><span>PRE-ALPHA BUILD 004 · ULTRA 4K TARGET</span><span>ULTRA GRAPHICS</span></div>
+      <div class="start-bottom"><span>PRE-ALPHA BUILD 005 · ULTRA 4K TARGET</span><span>ULTRA GRAPHICS</span></div>
     </section>
 
     <section id="pause-screen" class="screen">
@@ -56,7 +64,7 @@
     </section>
 
     <div id="hud" class="hud hidden">
-      <div class="hud-brand"><span class="brand-symbol">CD</span><span>CITY DRIVE <small>ALPHA 0.4 · <span id="vehicle-name">SPORT COUPE</span></small></span></div>
+      <div class="hud-brand"><span class="brand-symbol">CD</span><span>CITY DRIVE <small>ALPHA 0.5 · <span id="vehicle-name">SPORT COUPE</span></small></span></div>
       <div class="hud-top-right">
         <div class="status-pill"><span class="status-dot"></span> ULTRA · 4K TARGET</div>
         <button id="vehicle-button" class="icon-button" title="تعویض خودرو (V)" aria-label="تعویض خودرو">🚘</button><button id="camera-button" class="icon-button" title="تغییر زاویه دوربین" aria-label="تغییر زاویه دوربین">◉</button>
@@ -89,6 +97,6 @@
       <button onclick="location.reload()" class="ghost-button">تلاش دوباره</button>
     </div>
   </main>
-  <script type="module" src="game.js?v=0.4.0"></script>
+  <script type="module" src="game.js?v=0.5.0"></script>
 </body>
 </html>

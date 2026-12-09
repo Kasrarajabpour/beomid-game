@@ -6,6 +6,11 @@ const THREE_CDNS = [
   'https://esm.sh/three@0.152.2'
 ];
 
+async function loadGLTFLoader() {
+  const module = await import('https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/loaders/GLTFLoader.js');
+  return module.GLTFLoader;
+}
+
 async function loadThree() {
   const failures = [];
   for (const url of THREE_CDNS) {
@@ -369,7 +374,11 @@ async function boot() {
   const car = new THREE.Group();
   const sportsBody = new THREE.Group();
   const prideBody = new THREE.Group();
+  const gtBody = new THREE.Group();
+  gtBody.name = 'Uploaded GT race car model';
   prideBody.visible = false;
+  gtBody.visible = false;
+  let gtModelLoaded = false;
 
   const sportPaint = new THREE.MeshPhysicalMaterial({ color: 0x123d5c, metalness: 0.56, roughness: 0.19, clearcoat: 1, clearcoatRoughness: 0.09, envMapIntensity: 1.45, side: THREE.DoubleSide });
   const pridePaint = new THREE.MeshPhysicalMaterial({ color: 0xd9dfe0, metalness: 0.42, roughness: 0.23, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.35, side: THREE.DoubleSide });
@@ -553,7 +562,7 @@ async function boot() {
   ], pridePaint);
   addCabin(prideBody, 'pride');
   addCarDetails(prideBody, 'pride');
-  car.add(sportsBody, prideBody);
+  car.add(sportsBody, prideBody, gtBody);
 
   // Shared cockpit: visible from the first-person camera and through the glass.
   const cockpit = new THREE.Group();
@@ -641,6 +650,56 @@ async function boot() {
   car.rotation.y=0;
   car.traverse(o=>{if(o.isMesh){o.castShadow=true; if(o.material && o.material.receiveShadow!==undefined)o.receiveShadow=true;}});
   scene.add(car);
+
+  // Load the uploaded GLB as a third selectable vehicle. The source model is a single
+  // textured mesh, so its wheels are part of the body mesh and cannot be animated separately.
+  try {
+    const GLTFLoader = await loadGLTFLoader();
+    const gltfLoader = new GLTFLoader();
+    const modelUrl = new URL('./assets/gt-race-car.glb', import.meta.url).href;
+    const gltf = await gltfLoader.loadAsync(modelUrl);
+    const gtModel = gltf.scene;
+    gtModel.name = 'GT Race Car';
+    const originalBounds = new THREE.Box3().setFromObject(gtModel);
+    const originalSize = originalBounds.getSize(new THREE.Vector3());
+    const longestAxis = Math.max(originalSize.x, originalSize.z);
+    const fitScale = 4.5 / Math.max(longestAxis, 0.001);
+    gtModel.scale.setScalar(fitScale);
+    // The provided mesh's nose faces +Z; rotate it to match the game's forward (-Z).
+    gtModel.rotation.y = Math.PI;
+    gtModel.updateMatrixWorld(true);
+    const fittedBounds = new THREE.Box3().setFromObject(gtModel);
+    gtModel.position.y -= fittedBounds.min.y;
+    gtModel.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+      object.frustumCulled = true;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!material) continue;
+        if ('envMapIntensity' in material) material.envMapIntensity = 1.25;
+        material.needsUpdate = true;
+      }
+    });
+    gtBody.add(gtModel);
+    gtModelLoaded = true;
+    const gtButton = document.querySelector('[data-vehicle="gt"]');
+    if (gtButton) {
+      gtButton.disabled = false;
+      gtButton.title = 'مدل سه‌بعدی بارگذاری شد';
+    }
+    console.info('CITY DRIVE: uploaded GT GLB loaded', {size: originalSize, fitScale});
+  } catch (error) {
+    console.error('CITY DRIVE: could not load uploaded GT model:', error);
+    const gtButton = document.querySelector('[data-vehicle="gt"]');
+    if (gtButton) {
+      gtButton.disabled = true;
+      gtButton.title = 'مدل GT بارگذاری نشد؛ مسیر assets/gt-race-car.glb و اینترنت CDN را بررسی کن';
+      gtButton.classList.add('vehicle-unavailable');
+    }
+  }
+
   const shadowPlane = new THREE.Mesh(new THREE.CircleGeometry(2.15,40),new THREE.MeshBasicMaterial({color:0x05080c,transparent:true,opacity:.25,depthWrite:false}));
   shadowPlane.rotation.x=-Math.PI/2; shadowPlane.position.y=.045; shadowPlane.scale.set(1.05,1.82,1); car.add(shadowPlane);
 
@@ -685,14 +744,27 @@ async function boot() {
 
   let selectedVehicle = 'sport';
   function selectVehicle(type, notify = true) {
-    selectedVehicle = type === 'pride' ? 'pride' : 'sport';
+    if (type === 'gt' && !gtModelLoaded) {
+      if (notify) toast('مدل GT در دسترس نیست؛ فایل مدل را بررسی کن');
+      return;
+    }
+    selectedVehicle = ['pride', 'gt'].includes(type) ? type : 'sport';
     sportsBody.visible = selectedVehicle === 'sport';
     prideBody.visible = selectedVehicle === 'pride';
+    gtBody.visible = selectedVehicle === 'gt';
+    cockpit.visible = selectedVehicle !== 'gt';
+    wheels.forEach(wheel => { wheel.group.visible = selectedVehicle !== 'gt'; });
     document.querySelectorAll('[data-vehicle]').forEach(button => button.classList.toggle('active', button.dataset.vehicle === selectedVehicle));
-    $('vehicle-name').textContent = selectedVehicle === 'pride' ? 'SAIPA PRIDE 131' : 'SPORT COUPE';
-    if (notify) toast(selectedVehicle === 'pride' ? 'پراید ۱۳۱ انتخاب شد' : 'کوپه اسپرت انتخاب شد');
+    const vehicleLabels = { sport: 'SPORT COUPE', pride: 'SAIPA PRIDE 131', gt: 'GT RACE CAR' };
+    const toastLabels = { sport: 'کوپه اسپرت انتخاب شد', pride: 'پراید ۱۳۱ انتخاب شد', gt: 'مدل سه‌بعدی GT انتخاب شد' };
+    $('vehicle-name').textContent = vehicleLabels[selectedVehicle];
+    if (notify) toast(toastLabels[selectedVehicle]);
   }
-  function toggleVehicle() { selectVehicle(selectedVehicle === 'sport' ? 'pride' : 'sport'); }
+  function toggleVehicle() {
+    const availableVehicles = gtModelLoaded ? ['sport', 'pride', 'gt'] : ['sport', 'pride'];
+    const currentIndex = availableVehicles.indexOf(selectedVehicle);
+    selectVehicle(availableVehicles[(currentIndex + 1) % availableVehicles.length]);
+  }
 
   function setPaused(value) {
     paused = value;
@@ -828,10 +900,11 @@ async function boot() {
   function updateCar(dt) {
     readControls();
     const pride=selectedVehicle==='pride';
-    const maxForward=pride?42:74;       // m/s; speedometer converts to km/h.
-    const maxReverse=pride?7.2:10.5;
-    const accel=pride?2.45:5.2;
-    const braking=pride?8.2:10.5;
+    const gt=selectedVehicle==='gt';
+    const maxForward=pride?42:gt?86:74;       // m/s; speedometer converts to km/h.
+    const maxReverse=pride?7.2:gt?12:10.5;
+    const accel=pride?2.45:gt?6.4:5.2;
+    const braking=pride?8.2:gt?12.2:10.5;
     if(input.throttle>0) {
       if(speed<0) speed=Math.min(0,speed+braking*dt);
       else speed+=accel*(1-Math.pow(Math.min(speed/maxForward,1),1.45)*.72)*dt;
@@ -847,7 +920,7 @@ async function boot() {
 
     const direction=speed<-.15?-1:1;
     const speedFactor=THREE.MathUtils.clamp(Math.abs(speed)/7,0,1);
-    const maxYaw=pride?.76:.94;
+    const maxYaw=pride?.76:gt?.82:.94;
     car.rotation.y += input.steer*maxYaw*(.12+speedFactor*.88)*direction*dt;
     const previousPosition=car.position.clone();
     const forwardDir=new THREE.Vector3(0,0,-1).applyQuaternion(car.quaternion);
@@ -874,8 +947,10 @@ async function boot() {
 
   function updateCamera(dt) {
     if(cameraMode===3) {
-      const driverEye=car.localToWorld(new THREE.Vector3(-.43,1.48,-.25));
-      const lookTarget=car.localToWorld(new THREE.Vector3(-.43,1.47,-18));
+      const eye = selectedVehicle === 'gt' ? new THREE.Vector3(-.34,.91,-.10) : new THREE.Vector3(-.43,1.48,-.25);
+      const target = selectedVehicle === 'gt' ? new THREE.Vector3(-.34,.90,-18) : new THREE.Vector3(-.43,1.47,-18);
+      const driverEye=car.localToWorld(eye);
+      const lookTarget=car.localToWorld(target);
       camera.position.copy(driverEye);
       camera.lookAt(lookTarget);
       camera.fov=76;

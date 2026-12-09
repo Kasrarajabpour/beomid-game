@@ -131,3 +131,9 @@ button { font: inherit; }
   .vehicle-option-icon { flex-basis: 29px; width: 29px; height: 29px; }
   .start-content .primary-button { margin-top: 14px; }
 }
+
+/* Alpha 0.5 — imported GLB vehicle option */
+.vehicle-option[data-vehicle="gt"] { grid-column: 1 / -1; }
+.gt-icon { background: linear-gradient(145deg,#f7d98f,#9b5b20); color: #1b1308; font-size: 11px; }
+.vehicle-option:disabled { opacity: .58; cursor: wait; }
+.vehicle-option.vehicle-unavailable { opacity: .42; cursor: not-allowed; }
