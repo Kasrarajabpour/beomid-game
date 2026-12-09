@@ -104,20 +104,36 @@ async function loadEmbeddedGLB(THREE, url) {
   const pbr = materialDef.pbrMetallicRoughness || {};
   const textures = document.textures || [];
   const baseTextureIndex = pbr.baseColorTexture?.index;
+  const metalRoughTextureIndex = pbr.metallicRoughnessTexture?.index;
   const normalTextureIndex = materialDef.normalTexture?.index;
   const baseMap = baseTextureIndex !== undefined
     ? await loadEmbeddedTexture(textures[baseTextureIndex]?.source, THREE.SRGBColorSpace)
+    : null;
+  // glTF stores roughness in the G channel and metalness in the B channel of
+  // metallicRoughnessTexture. The previous importer dropped this map and forced
+  // metalness=1 / roughness=1, which washed out the uploaded orange/white livery.
+  const metalRoughMap = metalRoughTextureIndex !== undefined
+    ? await loadEmbeddedTexture(textures[metalRoughTextureIndex]?.source, THREE.NoColorSpace)
     : null;
   const normalMap = normalTextureIndex !== undefined
     ? await loadEmbeddedTexture(textures[normalTextureIndex]?.source, THREE.NoColorSpace)
     : null;
   const baseFactor = pbr.baseColorFactor || [1, 1, 1, 1];
+  const normalScale = materialDef.normalTexture?.scale ?? 1;
+  const alphaMode = materialDef.alphaMode || 'OPAQUE';
+  const emissiveFactor = materialDef.emissiveFactor || [0, 0, 0];
   const material = new THREE.MeshStandardMaterial({
     color: new THREE.Color(baseFactor[0], baseFactor[1], baseFactor[2]),
     map: baseMap,
     normalMap,
-    metalness: Math.min(1, Math.max(0, pbr.metallicFactor ?? 0.55)),
-    roughness: Math.min(1, Math.max(0.12, pbr.roughnessFactor ?? 0.62)),
+    normalScale: new THREE.Vector2(normalScale, normalScale),
+    metalnessMap: metalRoughMap,
+    roughnessMap: metalRoughMap,
+    metalness: Math.min(1, Math.max(0, pbr.metallicFactor ?? 1)),
+    roughness: Math.min(1, Math.max(0.04, pbr.roughnessFactor ?? 1)),
+    emissive: new THREE.Color(emissiveFactor[0], emissiveFactor[1], emissiveFactor[2]),
+    transparent: alphaMode === 'BLEND',
+    alphaTest: alphaMode === 'MASK' ? (materialDef.alphaCutoff ?? 0.5) : 0,
     side: materialDef.doubleSided ? THREE.DoubleSide : THREE.FrontSide
   });
   const mesh = new THREE.Mesh(geometry, material);
@@ -779,11 +795,15 @@ async function boot() {
     gtModel.name = 'GT Race Car';
     const originalBounds = new THREE.Box3().setFromObject(gtModel);
     const originalSize = originalBounds.getSize(new THREE.Vector3());
+    const originalCenter = originalBounds.getCenter(new THREE.Vector3());
     const longestAxis = Math.max(originalSize.x, originalSize.z);
+    // Keep the exact source mesh proportion; only normalize its size and origin.
     const fitScale = 4.5 / Math.max(longestAxis, 0.001);
     gtModel.scale.setScalar(fitScale);
-    // The provided mesh's nose faces +Z; rotate it to match the game's forward (-Z).
+    // The uploaded model's nose faces +Z; game forward is -Z.
     gtModel.rotation.y = Math.PI;
+    gtModel.position.x = -originalCenter.x * fitScale;
+    gtModel.position.z = -originalCenter.z * fitScale;
     gtModel.updateMatrixWorld(true);
     const fittedBounds = new THREE.Box3().setFromObject(gtModel);
     gtModel.position.y -= fittedBounds.min.y;
@@ -804,22 +824,22 @@ async function boot() {
     const gtButton = document.querySelector('[data-vehicle="gt"]');
     if (gtButton) {
       gtButton.disabled = false;
-      gtButton.title = 'مدل سه‌بعدی بارگذاری شد';
+      gtButton.title = 'مدل اصلی GLB به همراه تکسچرهای خودش بارگذاری شد';
+      const subtitle = gtButton.querySelector('small');
+      if (subtitle) subtitle.textContent = 'ORIGINAL GLB · PBR TEXTURES';
     }
-    console.info('CITY DRIVE: uploaded GT GLB loaded', {size: originalSize, fitScale});
+    console.info('CITY DRIVE: original uploaded GT GLB loaded with baseColor, metallicRoughness and normal maps', {size: originalSize, fitScale});
   } catch (error) {
+    // Do not fake the uploaded asset with a different car. Report the actual loading
+    // failure so the user never mistakes the placeholder coupe for their GLB model.
     console.error('CITY DRIVE: could not load uploaded GT model:', error);
-    // Never leave the vehicle locked: use the in-game coupe as a clearly reported
-    // fallback so the slot remains selectable even if the uploaded asset is missing.
-    gtBody.add(sportsBody.clone(true));
-    gtModelLoaded = true;
     const gtButton = document.querySelector('[data-vehicle="gt"]');
     if (gtButton) {
-      gtButton.disabled = false;
-      gtButton.title = 'مدل اصلی در دسترس نبود؛ مدل جایگزین فعال شد';
-      gtButton.classList.add('vehicle-fallback');
+      gtButton.disabled = true;
+      gtButton.title = 'مدل اصلی بارگذاری نشد؛ مسیر assets/gt-race-car.glb را بررسی کن';
+      gtButton.classList.add('vehicle-unavailable');
       const subtitle = gtButton.querySelector('small');
-      if (subtitle) subtitle.textContent = 'FALLBACK MODEL · GLB NOT LOADED';
+      if (subtitle) subtitle.textContent = 'MODEL LOAD ERROR';
     }
   }
 
