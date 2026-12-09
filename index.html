@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#080d16" />
+  <meta name="description" content="CITY DRIVE — یک پروتوتایپ سه‌بعدی جهان‌باز برای مرورگر" />
+  <title>CITY DRIVE — Open World Alpha</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="game-shell">
+    <canvas id="game-canvas" aria-label="محیط سه‌بعدی بازی"></canvas>
+
+    <div id="loading" class="loading-screen">
+      <div class="loader-mark">CD</div>
+      <div class="loading-title">CITY DRIVE</div>
+      <div class="loading-track"><span></span></div>
+      <div class="loading-copy">در حال آماده‌سازی شهر...</div>
+    </div>
+
+    <section id="start-screen" class="screen visible">
+      <div class="start-backdrop"></div>
+      <div class="start-content">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> OPEN WORLD PROJECT · ALPHA 0.1</div>
+        <h1>CITY<span>DRIVE</span></h1>
+        <p class="start-lead">شهر منتظر توست.</p>
+        <p class="start-description">اولین نسخه‌ی قابل‌بازی پروژه؛ پشت فرمان بنشین، در خیابان‌های شهر رانندگی کن و محیط سه‌بعدی را کشف کن.</p>
+        <button id="start-button" class="primary-button">شروع رانندگی <span>←</span></button>
+        <div class="start-footnote">نسخه آزمایشی · فقط رانندگی آزاد</div>
+      </div>
+      <div class="start-bottom"><span>PRE-ALPHA BUILD 001</span><span>DESIGNED FOR WEB</span></div>
+    </section>
+
+    <section id="pause-screen" class="screen">
+      <div class="pause-card">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> GAME PAUSED</div>
+        <h2>توقف بازی</h2>
+        <p>برای ادامه‌ی گشت‌وگذار آماده‌ای؟</p>
+        <button id="resume-button" class="primary-button">ادامه بازی <span>←</span></button>
+        <button id="restart-button" class="ghost-button">بازگشت به نقطه شروع</button>
+      </div>
+    </section>
+
+    <div id="hud" class="hud hidden">
+      <div class="hud-brand"><span class="brand-symbol">CD</span><span>CITY DRIVE <small>ALPHA 0.1</small></span></div>
+      <div class="hud-top-right">
+        <div class="status-pill"><span class="status-dot"></span> FREE ROAM</div>
+        <button id="camera-button" class="icon-button" title="تغییر زاویه دوربین" aria-label="تغییر زاویه دوربین">◉</button>
+        <button id="pause-button" class="icon-button" title="توقف بازی" aria-label="توقف بازی">Ⅱ</button>
+      </div>
+      <div class="speed-panel">
+        <div class="speed-number"><span id="speed-value">000</span><small>KM/H</small></div>
+        <div class="speed-caption">سرعت لحظه‌ای</div>
+      </div>
+      <div class="minimap-frame"><canvas id="minimap" width="180" height="180"></canvas><span class="map-label">CITY MAP</span></div>
+      <div class="hud-bottom-left"><span class="key-hint">W A S D</span><span>رانندگی</span><span class="hint-separator"></span><span class="key-hint">SPACE</span><span>ترمز دستی</span><span class="hint-separator"></span><span class="key-hint">C</span><span>دوربین</span></div>
+      <div id="toast" class="toast"></div>
+    </div>
+
+    <div id="touch-controls" class="touch-controls hidden" aria-label="کنترل لمسی">
+      <div class="touch-steer">
+        <button data-control="left" aria-label="چپ">◀</button>
+        <button data-control="right" aria-label="راست">▶</button>
+      </div>
+      <div class="touch-drive">
+        <button data-control="brake" class="touch-brake" aria-label="ترمز">ترمز</button>
+        <button data-control="forward" class="touch-forward" aria-label="گاز">گاز</button>
+      </div>
+    </div>
+
+    <div id="error-message" class="error-message hidden">
+      <strong>بازی بارگذاری نشد</strong>
+      <span id="error-details">برای اجرای بازی به اتصال اینترنت جهت دریافت موتور سه‌بعدی نیاز است.</span>
+      <button onclick="location.reload()" class="ghost-button">تلاش دوباره</button>
+    </div>
+  </main>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
