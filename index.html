@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#080d16" />
   <meta name="description" content="CITY DRIVE — یک پروتوتایپ سه‌بعدی جهان‌باز برای مرورگر" />
-  <title>CITY DRIVE — Open World Alpha 0.2</title>
+  <title>CITY DRIVE — Open World Alpha 0.4</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="styles.css?v=0.2.0" />
+  <link rel="stylesheet" href="styles.css?v=0.4.0" />
 </head>
 <body>
   <main id="game-shell">
@@ -23,7 +23,7 @@
     <section id="start-screen" class="screen visible">
       <div class="start-backdrop"></div>
       <div class="start-content">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> OPEN WORLD PROJECT · ALPHA 0.2</div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> OPEN WORLD PROJECT · ALPHA 0.4</div>
         <h1>CITY<span>DRIVE</span></h1>
         <p class="start-lead">شهر منتظر توست.</p>
         <p class="start-description">ماشینت را انتخاب کن، پشت فرمان بنشین و در خیابان‌های شهر رانندگی کن. این نسخه روی کیفیت صحنه و جزئیات خودروها تمرکز دارد.</p>
@@ -40,9 +40,9 @@
           </button>
         </div>
         <button id="start-button" class="primary-button">شروع رانندگی <span>←</span></button>
-        <div class="start-footnote">نسخه آزمایشی · فقط رانندگی آزاد</div>
+        <div class="start-footnote">کیفیت گرافیکی Ultra · هدف رندر تا 4K · رانندگی آزاد</div>
       </div>
-      <div class="start-bottom"><span>PRE-ALPHA BUILD 002</span><span>DESIGNED FOR WEB</span></div>
+      <div class="start-bottom"><span>PRE-ALPHA BUILD 004 · ULTRA 4K TARGET</span><span>ULTRA GRAPHICS</span></div>
     </section>
 
     <section id="pause-screen" class="screen">
@@ -56,9 +56,9 @@
     </section>
 
     <div id="hud" class="hud hidden">
-      <div class="hud-brand"><span class="brand-symbol">CD</span><span>CITY DRIVE <small>ALPHA 0.2 · <span id="vehicle-name">SPORT COUPE</span></small></span></div>
+      <div class="hud-brand"><span class="brand-symbol">CD</span><span>CITY DRIVE <small>ALPHA 0.4 · <span id="vehicle-name">SPORT COUPE</span></small></span></div>
       <div class="hud-top-right">
-        <div class="status-pill"><span class="status-dot"></span> FREE ROAM</div>
+        <div class="status-pill"><span class="status-dot"></span> ULTRA · 4K TARGET</div>
         <button id="vehicle-button" class="icon-button" title="تعویض خودرو (V)" aria-label="تعویض خودرو">🚘</button><button id="camera-button" class="icon-button" title="تغییر زاویه دوربین" aria-label="تغییر زاویه دوربین">◉</button>
         <button id="pause-button" class="icon-button" title="توقف بازی" aria-label="توقف بازی">Ⅱ</button>
       </div>
@@ -67,7 +67,7 @@
         <div class="speed-caption">سرعت لحظه‌ای</div>
       </div>
       <div class="minimap-frame"><canvas id="minimap" width="180" height="180"></canvas><span class="map-label">CITY MAP</span></div>
-      <div class="hud-bottom-left"><span class="key-hint">W A S D</span><span>رانندگی</span><span class="hint-separator"></span><span class="key-hint">SPACE</span><span>ترمز دستی</span><span class="hint-separator"></span><span class="key-hint">C</span><span>دوربین</span><span class="hint-separator"></span><span class="key-hint">V</span><span>تعویض خودرو</span></div>
+      <div class="hud-bottom-left"><span class="key-hint">W A S D</span><span>W جلو · S عقب · A چپ · D راست</span><span class="hint-separator"></span><span class="key-hint">SPACE</span><span>ترمز دستی</span><span class="hint-separator"></span><span class="key-hint">C</span><span>دوربین / نمای داخل</span><span class="hint-separator"></span><span class="key-hint">V</span><span>تعویض خودرو</span></div>
       <div id="toast" class="toast"></div>
     </div>
 
@@ -77,17 +77,18 @@
         <button data-control="right" aria-label="راست">▶</button>
       </div>
       <div class="touch-drive">
-        <button data-control="brake" class="touch-brake" aria-label="ترمز">ترمز</button>
-        <button data-control="forward" class="touch-forward" aria-label="گاز">گاز</button>
+        <button data-control="reverse" class="touch-brake" aria-label="دنده عقب">عقب</button>
+        <button data-control="brake" class="touch-brake" aria-label="ترمز دستی">ترمز</button>
+        <button data-control="forward" class="touch-forward" aria-label="حرکت جلو">جلو</button>
       </div>
     </div>
 
     <div id="error-message" class="error-message hidden">
       <strong>بازی بارگذاری نشد</strong>
-      <span id="error-details">برای اجرای بازی به اتصال اینترنت جهت دریافت موتور سه‌بعدی نیاز است.</span>
+      <span id="error-details">خطای دقیق در این قسمت نمایش داده می‌شود. بازی اکنون WebGL 2 و WebGL 1 را بررسی می‌کند و بارگیری موتور را از چند CDN امتحان می‌کند.</span>
       <button onclick="location.reload()" class="ghost-button">تلاش دوباره</button>
     </div>
   </main>
-  <script type="module" src="game.js?v=0.2.0"></script>
+  <script type="module" src="game.js?v=0.4.0"></script>
 </body>
 </html>
