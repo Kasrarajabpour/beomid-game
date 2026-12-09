@@ -7,145 +7,208 @@ const THREE_CDNS = [
 ];
 
 async function loadEmbeddedGLB(THREE, url) {
-  // Minimal glTF 2.0 / GLB reader for this project's single-mesh uploaded vehicle.
-  // This avoids a second CDN module dependency (GLTFLoader) that could leave the
-  // vehicle button disabled even while the main Three.js game was running.
-  const response = await fetch(url, { cache: 'force-cache' });
-  if (!response.ok) throw new Error(`فایل خودرو دریافت نشد (HTTP ${response.status}): ${url}`);
+  // First try the official Three.js GLTFLoader, which preserves the complete
+  // glTF scene/material pipeline. If that optional module cannot be fetched,
+  // fall back to the local embedded-GLB reader below.
+  try {
+    const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/loaders/GLTFLoader.js');
+    const loader = new GLTFLoader();
+    const gltf = await loader.loadAsync(url);
+    if (gltf?.scene) {
+      console.info('CITY DRIVE: GT loaded with official Three.js GLTFLoader.');
+      return gltf;
+    }
+  } catch (loaderError) {
+    console.warn('Official GLTFLoader unavailable; using local GLB reader:', loaderError);
+  }
+
+  // Robust GLB 2.0 fallback for the uploaded GT vehicle. Geometry is mandatory;
+  // embedded maps are optional so a failed texture decode never locks the car.
+  const candidateUrls = [url];
+  try {
+    const base = new URL(url, document.baseURI);
+    candidateUrls.push(new URL('./gt-race-car.glb', base).href);
+    candidateUrls.push(new URL('./assets/gt-race-car.glb', document.baseURI).href);
+  } catch (_) {}
+  const uniqueUrls = [...new Set(candidateUrls)];
+  let response = null;
+  let fetchError = null;
+  let loadedUrl = url;
+  for (const candidate of uniqueUrls) {
+    try {
+      const attempt = await fetch(candidate, { cache: 'no-store' });
+      if (!attempt.ok) throw new Error(`HTTP ${attempt.status} برای ${candidate}`);
+      response = attempt;
+      loadedUrl = candidate;
+      break;
+    } catch (error) {
+      fetchError = error;
+      console.warn('GT model path unavailable:', candidate, error);
+    }
+  }
+  if (!response) throw new Error(`فایل مدل GT پیدا نشد. مسیر مورد انتظار assets/gt-race-car.glb است. ${fetchError?.message || ''}`);
+
   const buffer = await response.arrayBuffer();
   const view = new DataView(buffer);
-  if (view.getUint32(0, true) !== 0x46546c67) throw new Error('ساختار فایل GLB معتبر نیست.');
-  const version = view.getUint32(4, true);
-  if (version !== 2) throw new Error(`نسخه GLB پشتیبانی نمی‌شود: ${version}`);
+  if (buffer.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67) throw new Error('فایل GT ساختار GLB معتبر ندارد.');
+  if (view.getUint32(4, true) !== 2) throw new Error('فقط GLB نسخه 2 پشتیبانی می‌شود.');
+  const declaredLength = view.getUint32(8, true);
+  if (declaredLength > buffer.byteLength) throw new Error('فایل GLB ناقص دانلود شده است.');
 
   let offset = 12;
-  let document = null;
+  let documentData = null;
   let binaryChunk = null;
   while (offset + 8 <= buffer.byteLength) {
     const chunkLength = view.getUint32(offset, true);
     const chunkType = view.getUint32(offset + 4, true);
     offset += 8;
-    if (offset + chunkLength > buffer.byteLength) throw new Error('بخش‌های فایل GLB ناقص هستند.');
+    if (offset + chunkLength > buffer.byteLength) throw new Error('یکی از بخش‌های GLB ناقص است.');
     const chunk = buffer.slice(offset, offset + chunkLength);
     if (chunkType === 0x4e4f534a) {
-      document = JSON.parse(new TextDecoder().decode(chunk).replace(/\u0000+\s*$/g, '').trim());
+      documentData = JSON.parse(new TextDecoder().decode(chunk).replace(/\u0000+\s*$/g, '').trim());
     } else if (chunkType === 0x004e4942) {
       binaryChunk = chunk;
     }
     offset += chunkLength;
   }
-  if (!document || !binaryChunk) throw new Error('اطلاعات هندسه در فایل GLB پیدا نشد.');
+  if (!documentData || !binaryChunk) throw new Error('هندسه‌ی اصلی داخل فایل GLB پیدا نشد.');
+  if (!Array.isArray(documentData.meshes) || !documentData.meshes.length) throw new Error('فایل GLB هیچ Mesh قابل نمایشی ندارد.');
 
   const componentTypes = {
     5120: Int8Array, 5121: Uint8Array, 5122: Int16Array,
     5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array
   };
-  const typeSizes = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+  const typeSizes = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
   function readAccessor(index) {
-    const accessor = document.accessors[index];
-    const bufferView = document.bufferViews[accessor.bufferView];
+    const accessor = documentData.accessors?.[index];
+    if (!accessor || accessor.bufferView === undefined) throw new Error(`Accessor شماره ${index} معتبر نیست.`);
+    const bufferViewDef = documentData.bufferViews?.[accessor.bufferView];
     const TypedArray = componentTypes[accessor.componentType];
     const itemSize = typeSizes[accessor.type];
-    if (!TypedArray || !itemSize) throw new Error(`نوع داده‌ی مدل پشتیبانی نمی‌شود: ${accessor.type}`);
-    const baseOffset = (bufferView.byteOffset || 0) + (accessor.byteOffset || 0);
-    const stride = bufferView.byteStride || TypedArray.BYTES_PER_ELEMENT * itemSize;
+    if (!bufferViewDef || !TypedArray || !itemSize) throw new Error(`ساختار داده‌ی مدل برای accessor ${index} پشتیبانی نمی‌شود.`);
+    const baseOffset = (bufferViewDef.byteOffset || 0) + (accessor.byteOffset || 0);
+    const stride = bufferViewDef.byteStride || TypedArray.BYTES_PER_ELEMENT * itemSize;
+    const lastByte = baseOffset + Math.max(0, accessor.count - 1) * stride + TypedArray.BYTES_PER_ELEMENT * itemSize;
+    if (baseOffset < 0 || lastByte > binaryChunk.byteLength) throw new Error(`داده‌ی هندسی accessor ${index} بیرون از محدوده‌ی فایل است.`);
+    let result;
     if (stride === TypedArray.BYTES_PER_ELEMENT * itemSize) {
-      return new TypedArray(binaryChunk, baseOffset, accessor.count * itemSize).slice();
-    }
-    const result = new TypedArray(accessor.count * itemSize);
-    const source = new DataView(binaryChunk);
-    const read = {
-      5120: 'getInt8', 5121: 'getUint8', 5122: 'getInt16',
-      5123: 'getUint16', 5125: 'getUint32', 5126: 'getFloat32'
-    }[accessor.componentType];
-    for (let i = 0; i < accessor.count; i++) {
-      for (let c = 0; c < itemSize; c++) {
-        result[i * itemSize + c] = source[read](baseOffset + i * stride + c * TypedArray.BYTES_PER_ELEMENT, true);
+      result = new TypedArray(binaryChunk, baseOffset, accessor.count * itemSize).slice();
+    } else {
+      result = new TypedArray(accessor.count * itemSize);
+      const source = new DataView(binaryChunk);
+      const readMethod = {
+        5120: 'getInt8', 5121: 'getUint8', 5122: 'getInt16',
+        5123: 'getUint16', 5125: 'getUint32', 5126: 'getFloat32'
+      }[accessor.componentType];
+      for (let i = 0; i < accessor.count; i++) {
+        for (let c = 0; c < itemSize; c++) {
+          result[i * itemSize + c] = source[readMethod](baseOffset + i * stride + c * TypedArray.BYTES_PER_ELEMENT, true);
+        }
       }
     }
     return result;
   }
 
-  const meshDef = document.meshes?.[0];
-  const primitive = meshDef?.primitives?.[0];
-  if (primitive?.attributes?.POSITION === undefined || primitive.indices === undefined) {
-    throw new Error('مدل باید حداقل یک مش مثلثی با مختصات و اندیس داشته باشد.');
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(readAccessor(primitive.attributes.POSITION), 3));
-  if (primitive.attributes.NORMAL !== undefined) geometry.setAttribute('normal', new THREE.BufferAttribute(readAccessor(primitive.attributes.NORMAL), 3));
-  if (primitive.attributes.TEXCOORD_0 !== undefined) geometry.setAttribute('uv', new THREE.BufferAttribute(readAccessor(primitive.attributes.TEXCOORD_0), 2));
-  geometry.setIndex(new THREE.BufferAttribute(readAccessor(primitive.indices), 1));
-  if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
-  geometry.computeBoundingSphere();
-
+  // Cache embedded texture promises. A texture decode error is non-fatal.
+  const texturePromises = new Map();
   async function loadEmbeddedTexture(imageIndex, colorSpace) {
-    const imageDef = document.images?.[imageIndex];
+    if (imageIndex === undefined || imageIndex === null) return null;
+    const imageDef = documentData.images?.[imageIndex];
     if (!imageDef?.bufferView) return null;
-    const imageView = document.bufferViews[imageDef.bufferView];
-    const imageBytes = binaryChunk.slice(imageView.byteOffset || 0, (imageView.byteOffset || 0) + imageView.byteLength);
-    const imageBlob = new Blob([imageBytes], { type: imageDef.mimeType || 'image/jpeg' });
-    const imageUrl = URL.createObjectURL(imageBlob);
-    try {
-      const texture = await new Promise((resolve, reject) => {
-        new THREE.TextureLoader().load(imageUrl, resolve, undefined, reject);
+    const key = `${imageIndex}:${colorSpace || 'linear'}`;
+    if (texturePromises.has(key)) return texturePromises.get(key);
+    const promise = (async () => {
+      let objectUrl = null;
+      try {
+        const imageView = documentData.bufferViews?.[imageDef.bufferView];
+        if (!imageView) throw new Error(`بافت ${imageIndex} داده ندارد.`);
+        const start = imageView.byteOffset || 0;
+        const end = start + imageView.byteLength;
+        if (start < 0 || end > binaryChunk.byteLength) throw new Error(`بافت ${imageIndex} ناقص است.`);
+        const imageBytes = binaryChunk.slice(start, end);
+        const imageBlob = new Blob([imageBytes], { type: imageDef.mimeType || 'image/jpeg' });
+        objectUrl = URL.createObjectURL(imageBlob);
+        const texture = await new Promise((resolve, reject) => {
+          const loader = new THREE.TextureLoader();
+          loader.load(objectUrl, resolve, undefined, reject);
+        });
+        texture.flipY = false;
+        texture.colorSpace = colorSpace || THREE.NoColorSpace;
+        texture.anisotropy = 8;
+        texture.needsUpdate = true;
+        return texture;
+      } catch (error) {
+        console.warn(`GT texture ${imageIndex} could not be decoded; original geometry will still be used.`, error);
+        return null;
+      } finally {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+      }
+    })();
+    texturePromises.set(key, promise);
+    return promise;
+  }
+
+  const root = new THREE.Group();
+  root.name = 'Uploaded GT Race Car';
+  let primitiveCount = 0;
+  for (const meshDef of documentData.meshes) {
+    for (const primitive of (meshDef.primitives || [])) {
+      if (primitive.mode !== undefined && primitive.mode !== 4) {
+        console.warn('GT primitive is not TRIANGLES and was skipped:', primitive.mode);
+        continue;
+      }
+      if (primitive.attributes?.POSITION === undefined) continue;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(readAccessor(primitive.attributes.POSITION), 3));
+      if (primitive.attributes.NORMAL !== undefined) geometry.setAttribute('normal', new THREE.BufferAttribute(readAccessor(primitive.attributes.NORMAL), 3));
+      if (primitive.attributes.TEXCOORD_0 !== undefined) geometry.setAttribute('uv', new THREE.BufferAttribute(readAccessor(primitive.attributes.TEXCOORD_0), 2));
+      if (primitive.indices !== undefined) geometry.setIndex(new THREE.BufferAttribute(readAccessor(primitive.indices), 1));
+      if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+
+      const materialDef = documentData.materials?.[primitive.material ?? 0] || {};
+      const pbr = materialDef.pbrMetallicRoughness || {};
+      const textureDefs = documentData.textures || [];
+      const baseIndex = pbr.baseColorTexture?.index;
+      const mrIndex = pbr.metallicRoughnessTexture?.index;
+      const normalIndex = materialDef.normalTexture?.index;
+      const baseMap = await loadEmbeddedTexture(textureDefs[baseIndex]?.source, THREE.SRGBColorSpace);
+      const mrMap = await loadEmbeddedTexture(textureDefs[mrIndex]?.source, THREE.NoColorSpace);
+      const normalMap = await loadEmbeddedTexture(textureDefs[normalIndex]?.source, THREE.NoColorSpace);
+      const factor = pbr.baseColorFactor || [1, 1, 1, 1];
+      const emissive = materialDef.emissiveFactor || [0, 0, 0];
+      const normalScale = materialDef.normalTexture?.scale ?? 1;
+      const alphaMode = materialDef.alphaMode || 'OPAQUE';
+      const material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(factor[0], factor[1], factor[2]),
+        map: baseMap || null,
+        normalMap: normalMap || null,
+        normalScale: new THREE.Vector2(normalScale, normalScale),
+        metalnessMap: mrMap || null,
+        roughnessMap: mrMap || null,
+        metalness: Math.max(0, Math.min(1, pbr.metallicFactor ?? 1)),
+        roughness: Math.max(0.04, Math.min(1, pbr.roughnessFactor ?? 1)),
+        emissive: new THREE.Color(emissive[0], emissive[1], emissive[2]),
+        transparent: alphaMode === 'BLEND',
+        alphaTest: alphaMode === 'MASK' ? (materialDef.alphaCutoff ?? 0.5) : 0,
+        side: materialDef.doubleSided ? THREE.DoubleSide : THREE.FrontSide
       });
-      texture.flipY = false;
-      texture.colorSpace = colorSpace || THREE.NoColorSpace;
-      texture.anisotropy = 8;
-      texture.needsUpdate = true;
-      return texture;
-    } finally {
-      URL.revokeObjectURL(imageUrl);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = meshDef.name || `GT Vehicle Mesh ${primitiveCount + 1}`;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      root.add(mesh);
+      primitiveCount++;
     }
   }
+  if (!primitiveCount) throw new Error('هیچ سطح مثلثی قابل استفاده‌ای از فایل GT خوانده نشد.');
 
-  const materialDef = document.materials?.[primitive.material ?? 0] || {};
-  const pbr = materialDef.pbrMetallicRoughness || {};
-  const textures = document.textures || [];
-  const baseTextureIndex = pbr.baseColorTexture?.index;
-  const metalRoughTextureIndex = pbr.metallicRoughnessTexture?.index;
-  const normalTextureIndex = materialDef.normalTexture?.index;
-  const baseMap = baseTextureIndex !== undefined
-    ? await loadEmbeddedTexture(textures[baseTextureIndex]?.source, THREE.SRGBColorSpace)
-    : null;
-  // glTF stores roughness in the G channel and metalness in the B channel of
-  // metallicRoughnessTexture. The previous importer dropped this map and forced
-  // metalness=1 / roughness=1, which washed out the uploaded orange/white livery.
-  const metalRoughMap = metalRoughTextureIndex !== undefined
-    ? await loadEmbeddedTexture(textures[metalRoughTextureIndex]?.source, THREE.NoColorSpace)
-    : null;
-  const normalMap = normalTextureIndex !== undefined
-    ? await loadEmbeddedTexture(textures[normalTextureIndex]?.source, THREE.NoColorSpace)
-    : null;
-  const baseFactor = pbr.baseColorFactor || [1, 1, 1, 1];
-  const normalScale = materialDef.normalTexture?.scale ?? 1;
-  const alphaMode = materialDef.alphaMode || 'OPAQUE';
-  const emissiveFactor = materialDef.emissiveFactor || [0, 0, 0];
-  const material = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(baseFactor[0], baseFactor[1], baseFactor[2]),
-    map: baseMap,
-    normalMap,
-    normalScale: new THREE.Vector2(normalScale, normalScale),
-    metalnessMap: metalRoughMap,
-    roughnessMap: metalRoughMap,
-    metalness: Math.min(1, Math.max(0, pbr.metallicFactor ?? 1)),
-    roughness: Math.min(1, Math.max(0.04, pbr.roughnessFactor ?? 1)),
-    emissive: new THREE.Color(emissiveFactor[0], emissiveFactor[1], emissiveFactor[2]),
-    transparent: alphaMode === 'BLEND',
-    alphaTest: alphaMode === 'MASK' ? (materialDef.alphaCutoff ?? 0.5) : 0,
-    side: materialDef.doubleSided ? THREE.DoubleSide : THREE.FrontSide
-  });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = meshDef.name || 'Uploaded GT Race Car Mesh';
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  const scene = new THREE.Group();
-  scene.name = 'Uploaded GT Race Car';
-  scene.add(mesh);
-  return { scene };
+  // This uploaded GLB has one identity node. If the file is replaced later with
+  // additional nodes, the geometry remains visible in this flat assembly as well.
+  root.userData.sourceUrl = loadedUrl;
+  root.userData.texturesLoaded = [...texturePromises.values()].length;
+  return { scene: root, sourceUrl: loadedUrl };
 }
-
 async function loadThree() {
   const failures = [];
   for (const url of THREE_CDNS) {
@@ -786,60 +849,87 @@ async function boot() {
   car.traverse(o=>{if(o.isMesh){o.castShadow=true; if(o.material && o.material.receiveShadow!==undefined)o.receiveShadow=true;}});
   scene.add(car);
 
-  // Load the uploaded GLB as a third selectable vehicle. The source model is a single
-  // textured mesh, so its wheels are part of the body mesh and cannot be animated separately.
-  try {
-    const modelUrl = new URL('./assets/gt-race-car.glb', import.meta.url).href;
-    const gltf = await loadEmbeddedGLB(THREE, modelUrl);
-    const gtModel = gltf.scene;
-    gtModel.name = 'GT Race Car';
-    const originalBounds = new THREE.Box3().setFromObject(gtModel);
-    const originalSize = originalBounds.getSize(new THREE.Vector3());
-    const originalCenter = originalBounds.getCenter(new THREE.Vector3());
-    const longestAxis = Math.max(originalSize.x, originalSize.z);
-    // Keep the exact source mesh proportion; only normalize its size and origin.
-    const fitScale = 4.5 / Math.max(longestAxis, 0.001);
-    gtModel.scale.setScalar(fitScale);
-    // The uploaded model's nose faces +Z; game forward is -Z.
-    gtModel.rotation.y = Math.PI;
-    gtModel.position.x = -originalCenter.x * fitScale;
-    gtModel.position.z = -originalCenter.z * fitScale;
-    gtModel.updateMatrixWorld(true);
-    const fittedBounds = new THREE.Box3().setFromObject(gtModel);
-    gtModel.position.y -= fittedBounds.min.y;
-    gtModel.traverse((object) => {
-      if (!object.isMesh) return;
-      object.castShadow = true;
-      object.receiveShadow = true;
-      object.frustumCulled = true;
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of materials) {
-        if (!material) continue;
-        if ('envMapIntensity' in material) material.envMapIntensity = 1.25;
-        material.needsUpdate = true;
+  // Load the uploaded GLB as a third selectable vehicle. The source file remains
+  // the single source of truth; no procedural substitute is shown as the GT.
+  let gtLoadPromise = null;
+  let gtLoadError = null;
+  async function loadGTModel() {
+    if (gtModelLoaded) return true;
+    if (gtLoadPromise) return gtLoadPromise;
+    gtLoadPromise = (async () => {
+      const modelUrl = new URL('./assets/gt-race-car.glb', import.meta.url).href;
+      const gltf = await loadEmbeddedGLB(THREE, modelUrl);
+      const gtModel = gltf.scene;
+      if (!gtModel) throw new Error('فایل GT صحنه‌ی قابل نمایش ندارد.');
+      gtModel.name = 'GT Race Car';
+      const originalBounds = new THREE.Box3().setFromObject(gtModel);
+      const originalSize = originalBounds.getSize(new THREE.Vector3());
+      const originalCenter = originalBounds.getCenter(new THREE.Vector3());
+      const longestAxis = Math.max(originalSize.x, originalSize.z);
+      if (!Number.isFinite(longestAxis) || longestAxis < 0.001) throw new Error('ابعاد مدل GT معتبر نیست.');
+      // Preserve source proportions; only normalize scale, center and heading.
+      const fitScale = 4.5 / longestAxis;
+      gtModel.scale.setScalar(fitScale);
+      // Source model nose is +Z; game-forward is -Z.
+      gtModel.rotation.y = Math.PI;
+      gtModel.position.x = -originalCenter.x * fitScale;
+      gtModel.position.z = -originalCenter.z * fitScale;
+      gtModel.updateMatrixWorld(true);
+      const fittedBounds = new THREE.Box3().setFromObject(gtModel);
+      gtModel.position.y -= fittedBounds.min.y;
+      gtModel.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+        object.frustumCulled = true;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          if (!material) continue;
+          if ('envMapIntensity' in material) material.envMapIntensity = 1.25;
+          material.needsUpdate = true;
+        }
+      });
+      gtBody.clear();
+      gtBody.add(gtModel);
+      gtModelLoaded = true;
+      gtLoadError = null;
+      const gtButton = document.querySelector('[data-vehicle="gt"]');
+      if (gtButton) {
+        gtButton.disabled = false;
+        gtButton.classList.remove('vehicle-unavailable', 'vehicle-fallback');
+        gtButton.title = 'مدل اصلی GLB آماده است؛ برای رانندگی انتخابش کن.';
+        const subtitle = gtButton.querySelector('small');
+        if (subtitle) subtitle.textContent = 'ORIGINAL GLB · READY';
       }
-    });
-    gtBody.add(gtModel);
-    gtModelLoaded = true;
-    const gtButton = document.querySelector('[data-vehicle="gt"]');
-    if (gtButton) {
-      gtButton.disabled = false;
-      gtButton.title = 'مدل اصلی GLB به همراه تکسچرهای خودش بارگذاری شد';
-      const subtitle = gtButton.querySelector('small');
-      if (subtitle) subtitle.textContent = 'ORIGINAL GLB · PBR TEXTURES';
+      console.info('CITY DRIVE: uploaded GT model is ready.', { size: originalSize, fitScale, source: gltf.sourceUrl || modelUrl });
+      return true;
+    })();
+    try {
+      return await gtLoadPromise;
+    } catch (error) {
+      gtLoadError = error;
+      console.error('CITY DRIVE: uploaded GT model failed to load:', error);
+      const gtButton = document.querySelector('[data-vehicle="gt"]');
+      if (gtButton) {
+        gtButton.disabled = false;
+        gtButton.classList.remove('vehicle-unavailable');
+        gtButton.classList.add('vehicle-fallback');
+        gtButton.title = `بارگذاری دوباره مدل GT؛ خطای قبلی: ${error?.message || error}`;
+        const subtitle = gtButton.querySelector('small');
+        if (subtitle) subtitle.textContent = 'CLICK TO RETRY MODEL';
+      }
+      throw error;
+    } finally {
+      gtLoadPromise = null;
     }
-    console.info('CITY DRIVE: original uploaded GT GLB loaded with baseColor, metallicRoughness and normal maps', {size: originalSize, fitScale});
+  }
+  try {
+    await loadGTModel();
   } catch (error) {
-    // Do not fake the uploaded asset with a different car. Report the actual loading
-    // failure so the user never mistakes the placeholder coupe for their GLB model.
-    console.error('CITY DRIVE: could not load uploaded GT model:', error);
-    const gtButton = document.querySelector('[data-vehicle="gt"]');
-    if (gtButton) {
-      gtButton.disabled = true;
-      gtButton.title = 'مدل اصلی بارگذاری نشد؛ مسیر assets/gt-race-car.glb را بررسی کن';
-      gtButton.classList.add('vehicle-unavailable');
-      const subtitle = gtButton.querySelector('small');
-      if (subtitle) subtitle.textContent = 'MODEL LOAD ERROR';
+    const gtStatus = $('toast');
+    if (gtStatus) {
+      gtStatus.textContent = `مدل GT بارگذاری نشد؛ روی گزینه GT کلیک کن تا دوباره تلاش شود. ${error?.message || ''}`;
+      gtStatus.classList.add('show');
     }
   }
 
@@ -888,7 +978,7 @@ async function boot() {
   let selectedVehicle = 'sport';
   function selectVehicle(type, notify = true) {
     if (type === 'gt' && !gtModelLoaded) {
-      if (notify) toast('مدل GT در دسترس نیست؛ فایل مدل را بررسی کن');
+      if (notify) toast('مدل GT هنوز آماده نشده؛ فایل assets/gt-race-car.glb و خطای کنسول را بررسی کن');
       return;
     }
     selectedVehicle = ['pride', 'gt'].includes(type) ? type : 'sport';
@@ -1014,7 +1104,24 @@ async function boot() {
   $('restart-button').addEventListener('click',()=>{resetCar();setPaused(false);});
   $('camera-button').addEventListener('click',setCameraMode);
   $('vehicle-button').addEventListener('click',toggleVehicle);
-  document.querySelectorAll('[data-vehicle]').forEach(button=>button.addEventListener('click',()=>selectVehicle(button.dataset.vehicle)));
+  document.querySelectorAll('[data-vehicle]').forEach(button=>button.addEventListener('click',async()=>{
+    const type = button.dataset.vehicle;
+    if (type === 'gt' && !gtModelLoaded) {
+      button.classList.add('vehicle-fallback');
+      const subtitle = button.querySelector('small');
+      if (subtitle) subtitle.textContent = 'LOADING ORIGINAL MODEL…';
+      toast('در حال بارگذاری دوباره مدل اصلی GT…');
+      try {
+        await loadGTModel();
+        selectVehicle('gt');
+      } catch (error) {
+        const detail = error?.message || gtLoadError?.message || 'خطای نامشخص';
+        toast(`مدل GT هنوز لود نشد: ${detail}`);
+      }
+      return;
+    }
+    selectVehicle(type);
+  }));
   selectVehicle('sport',false);
 
   // Touch input for phones/tablets.
