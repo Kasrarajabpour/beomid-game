@@ -1542,6 +1542,94 @@ async function boot() {
     hatchback: { url: './assets/player-cars/1990s-compact-hatchback.glb', label: 'هاچ‌بک کلاسیک', short: '1990s COMPACT HATCHBACK', icon: '90' }
   };
 
+  // Vehicle-only rendering pass: richer clearcoat, glass and metal response,
+  // plus sharper filtering for the cars' existing texture maps. This deliberately
+  // leaves the world renderer, camera, controls and vehicle physics untouched.
+  const vehicleMaterialCache = new WeakMap();
+  const vehicleTextureAnisotropy = Math.min(12, renderer.capabilities.getMaxAnisotropy());
+  const vehicleTextureSlots = [
+    'map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap',
+    'alphaMap', 'bumpMap', 'clearcoatMap', 'clearcoatRoughnessMap'
+  ];
+
+  function enhanceVehicleMaterial(sourceMaterial) {
+    if (!sourceMaterial || !sourceMaterial.isMaterial) return sourceMaterial;
+    const cached = vehicleMaterialCache.get(sourceMaterial);
+    if (cached) return cached;
+
+    const material = sourceMaterial.isMeshPhysicalMaterial
+      ? sourceMaterial.clone()
+      : new THREE.MeshPhysicalMaterial().copy(sourceMaterial);
+    const name = String(sourceMaterial.name || '').toLowerCase();
+    const hasTextureAtlas = Boolean(sourceMaterial.map || sourceMaterial.normalMap)
+      && !/paint|body|stripe|glass|window|windscreen|windshield|chrome|rim|metal|tyre|tire|rubber|headlight|head.?lamp|front.?light|taillight|tail.?lamp|brake.?light|indicator|signal/.test(name);
+
+    if (/paint|body|stripe/.test(name)) {
+      material.metalness = Math.max(0.28, Math.min(0.52, sourceMaterial.metalness ?? 0.35));
+      material.roughness = 0.29;
+      material.clearcoat = 0.9;
+      material.clearcoatRoughness = 0.16;
+      material.envMapIntensity = 1.45;
+    } else if (/glass|window|windscreen|windshield/.test(name)) {
+      material.metalness = 0.06;
+      material.roughness = 0.13;
+      material.clearcoat = 0.82;
+      material.clearcoatRoughness = 0.08;
+      material.ior = 1.48;
+      material.envMapIntensity = 1.55;
+    } else if (/chrome|rim|metal/.test(name)) {
+      material.metalness = 0.92;
+      material.roughness = 0.17;
+      material.clearcoat = 0.28;
+      material.clearcoatRoughness = 0.12;
+      material.envMapIntensity = 1.65;
+    } else if (/tyre|tire|rubber/.test(name)) {
+      material.metalness = 0.015;
+      material.roughness = 0.9;
+      material.clearcoat = 0.04;
+      material.clearcoatRoughness = 0.65;
+      material.envMapIntensity = 0.55;
+    } else if (/headlight|head.?lamp|front.?light/.test(name)) {
+      material.metalness = 0.02;
+      material.roughness = 0.16;
+      material.clearcoat = 0.62;
+      material.clearcoatRoughness = 0.1;
+      material.emissiveIntensity = Math.max(material.emissiveIntensity || 1, 1.25);
+      material.envMapIntensity = 1.35;
+    } else if (/taillight|tail.?lamp|brake.?light/.test(name)) {
+      material.roughness = 0.2;
+      material.clearcoat = 0.72;
+      material.clearcoatRoughness = 0.12;
+      material.emissiveIntensity = Math.max(material.emissiveIntensity || 1, 1.35);
+    } else if (/indicator|signal/.test(name)) {
+      material.roughness = 0.2;
+      material.clearcoat = 0.65;
+      material.clearcoatRoughness = 0.12;
+      material.emissiveIntensity = Math.max(material.emissiveIntensity || 1, 0.8);
+    } else if (hasTextureAtlas) {
+      // The supplied compact and classic hatchback use 2K diffuse/ORM/normal atlases.
+      // Lower only the material roughness multiplier and add a restrained clearcoat;
+      // the ORM map still keeps rubber and other rough parts visibly less glossy.
+      material.roughness = Math.min(sourceMaterial.roughness ?? 1, 0.84);
+      material.clearcoat = 0.58;
+      material.clearcoatRoughness = 0.23;
+      material.envMapIntensity = 1.4;
+      if (material.normalScale) material.normalScale.set(1.16, 1.16);
+    } else {
+      material.envMapIntensity = Math.max(material.envMapIntensity || 1, 1.12);
+    }
+
+    for (const slot of vehicleTextureSlots) {
+      const texture = material[slot];
+      if (texture?.isTexture) {
+        texture.anisotropy = vehicleTextureAnisotropy;
+      }
+    }
+    material.needsUpdate = true;
+    vehicleMaterialCache.set(sourceMaterial, material);
+    return material;
+  }
+
   function preparePlayerVehicle(gltfScene, key, facesPositiveZ = true) {
     const model = gltfScene;
     model.updateMatrixWorld(true);
@@ -1566,27 +1654,9 @@ async function boot() {
       if (object.isMesh) {
         object.castShadow = true;
         object.receiveShadow = true;
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.forEach((material) => {
-          if (!material || !material.isMeshStandardMaterial) return;
-          const materialName = String(material.name || '').toLowerCase();
-          if (/paint|body|stripe/.test(materialName)) {
-            material.metalness = 0.28;
-            material.roughness = 0.3;
-            if ('clearcoat' in material) material.clearcoat = 0.68;
-          } else if (/glass|window/.test(materialName)) {
-            material.metalness = 0.18;
-            material.roughness = 0.16;
-          } else if (/chrome|rim|metal/.test(materialName)) {
-            material.metalness = 0.78;
-            material.roughness = 0.24;
-          } else if (/tyre|tire|rubber/.test(materialName)) {
-            material.metalness = 0.02;
-            material.roughness = 0.88;
-          }
-          if ('envMapIntensity' in material) material.envMapIntensity = 1.05;
-          material.needsUpdate = true;
-        });
+        object.material = Array.isArray(object.material)
+          ? object.material.map(enhanceVehicleMaterial)
+          : enhanceVehicleMaterial(object.material);
       }
       if (/^wheel_(fl|fr|rl|rr)$/i.test(object.name || '')) {
         const wheelBounds = new THREE.Box3().setFromObject(object);
@@ -1729,13 +1799,9 @@ async function boot() {
         if (!object.isMesh) return;
         object.castShadow = false;
         object.receiveShadow = true;
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.forEach((material) => {
-          if (material && 'envMapIntensity' in material) {
-            material.envMapIntensity = 0.78;
-            if ('roughness' in material) material.roughness = Math.min(0.82, Math.max(0.28, material.roughness));
-          }
-        });
+        object.material = Array.isArray(object.material)
+          ? object.material.map(enhanceVehicleMaterial)
+          : enhanceVehicleMaterial(object.material);
       });
       npcModelTemplates[key] = model;
     } catch (npcAssetError) {
