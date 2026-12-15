@@ -4,13 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#080d16" />
-  <meta name="description" content="CITY DRIVE — یک پروتوتایپ سه‌بعدی جهان‌باز برای مرورگر" />
-  <title>CITY DRIVE — Open World Alpha 0.8</title>
+  <meta name="description" content="CITY DRIVE — نسخه‌ی ارتقایافته‌ی جهان‌باز سه‌بعدی برای مرورگر" />
+  <title>CITY DRIVE — Open World Alpha 1.2.2</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="styles.css?v=0.8.0" />
-  <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js"}}
-  </script>
+  <link rel="stylesheet" href="styles.css?v=1.2.2-handbrake-drift-v1" />
 </head>
 <body>
   <main id="game-shell">
@@ -20,37 +17,52 @@
       <div class="loader-mark">CD</div>
       <div class="loading-title">CITY DRIVE</div>
       <div class="loading-track"><span></span></div>
-      <div class="loading-copy">در حال آماده‌سازی شهر...</div>
+      <div id="loading-copy" class="loading-copy">در حال بررسی موتور سه‌بعدی و آماده‌سازی محیط بازی...</div>
     </div>
 
     <section id="start-screen" class="screen visible">
       <div class="start-backdrop"></div>
       <div class="start-content">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> OPEN WORLD PROJECT · ALPHA 0.8</div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> OPEN WORLD PROJECT · ALPHA 1.2.2</div>
         <h1>CITY<span>DRIVE</span></h1>
-        <p class="start-lead">شهر منتظر توست.</p>
-        <p class="start-description">ماشینت را انتخاب کن، پشت فرمان بنشین و در خیابان‌های شهر رانندگی کن. این نسخه روی کیفیت صحنه و جزئیات خودروها تمرکز دارد.</p>
-        <div class="vehicle-picker" aria-label="انتخاب خودرو">
-          <button class="vehicle-option active" data-vehicle="sport" type="button">
-            <span class="vehicle-option-icon sport-icon">S</span>
-            <span><strong>کوپه اسپرت</strong><small>SPORT COUPE</small></span>
-            <span class="vehicle-check">✓</span>
+        <p class="start-lead">شهر زنده منتظر توست.</p>
+        <p class="start-description">در خیابان‌های شهری رانندگی کن؛ از ترافیک سبقت بگیر، با رقیب مسابقه بده و با F تعقیب پلیس را شروع کن. برای تعمیر خودرو به نشان سبز R روی نقشه برو و پس از توقف E را بزن.</p>
+        <div class="phase-strip" aria-label="چهار فاز ارتقا">
+          <span>فاز ۱ · چمن و زمین PBR</span>
+          <span>فاز ۲ · درخت و پوشش گیاهی</span>
+          <span>فاز ۳ · آسمان HDR و نور</span>
+          <span>فاز ۴ · HUD و آماده‌سازی انتشار</span>
+        </div>
+        <div class="garage-heading">
+          <span class="garage-kicker">SHOWROOM · ROTATING DISPLAY</span>
+          <strong id="selected-vehicle-name">کوپه ۲۰۰۰</strong>
+          <small>خودروی دلخواهت را انتخاب کن؛ مدل روی سکوی ۳۶۰ درجه می‌چرخد.</small>
+        </div>
+        <div class="vehicle-picker" id="vehicle-picker" aria-label="انتخاب خودروی بازیکن">
+          <button type="button" class="vehicle-option active" data-vehicle="compact" aria-pressed="true" aria-current="true">
+            <span class="vehicle-option-icon sport-icon">00</span><span><strong>کوپه ۲۰۰۰</strong><small>2000s SPORT COMPACT</small></span><span class="vehicle-check">✓</span>
           </button>
-          <button class="vehicle-option" data-vehicle="pride" type="button">
-            <span class="vehicle-option-icon pride-icon">P</span>
-            <span><strong>پراید ۱۳۱</strong><small>SAIPA PRIDE 131</small></span>
-            <span class="vehicle-check">✓</span>
+          <button type="button" class="vehicle-option" data-vehicle="sedan" aria-pressed="false">
+            <span class="vehicle-option-icon pride-icon">SD</span><span><strong>سدان اسپرت</strong><small>SPORT SEDAN</small></span><span class="vehicle-check">✓</span>
           </button>
-          <button class="vehicle-option" data-vehicle="gt" type="button" title="مدل سه‌بعدی GT">
-            <span class="vehicle-option-icon gt-icon">GT</span>
-            <span><strong>خودروی مسابقه‌ای GT</strong><small>YOUR UPLOADED GLB · AUTO LOAD</small></span>
-            <span class="vehicle-check">✓</span>
+          <button type="button" class="vehicle-option" data-vehicle="sports" aria-pressed="false">
+            <span class="vehicle-option-icon sport-icon">GT</span><span><strong>کوپه اسپرت</strong><small>SPORTS COUPE</small></span><span class="vehicle-check">✓</span>
+          </button>
+          <button type="button" class="vehicle-option" data-vehicle="race" aria-pressed="false">
+            <span class="vehicle-option-icon race-icon">RC</span><span><strong>مسابقه‌ای</strong><small>RACE CAR</small></span><span class="vehicle-check">✓</span>
+          </button>
+          <button type="button" class="vehicle-option" data-vehicle="rally" aria-pressed="false">
+            <span class="vehicle-option-icon rally-icon">RX</span><span><strong>رالی اسپرت</strong><small>RALLY CAR</small></span><span class="vehicle-check">✓</span>
+          </button>
+          <button type="button" class="vehicle-option" data-vehicle="hatchback" aria-pressed="false">
+            <span class="vehicle-option-icon sport-icon">90</span><span><strong>هاچ‌بک کلاسیک</strong><small>1990s COMPACT HATCHBACK</small></span><span class="vehicle-check">✓</span>
           </button>
         </div>
+        <div class="garage-hint"><span class="garage-live-dot"></span> همهٔ خودروها قابل رانندگی هستند · اتوبوس فقط در ترافیک شهر دیده می‌شود</div>
         <button id="start-button" class="primary-button">شروع رانندگی <span>←</span></button>
-        <div class="start-footnote">کیفیت گرافیکی Ultra · هدف رندر تا 4K · رانندگی آزاد</div>
+        <div class="start-footnote">نسخه آزمایشی · رانندگی آزاد</div>
       </div>
-      <div class="start-bottom"><span>PRE-ALPHA BUILD 008 · ULTRA 4K TARGET</span><span>ULTRA GRAPHICS</span></div>
+      <div class="start-bottom"><span>CITY GARAGE BUILD 012.1</span><span>DESIGNED FOR WEB</span></div>
     </section>
 
     <section id="pause-screen" class="screen">
@@ -63,19 +75,62 @@
       </div>
     </section>
 
+    <section id="game-over-screen" class="game-over-screen" aria-live="assertive" aria-modal="true" role="dialog" aria-labelledby="game-over-title">
+      <div class="game-over-card" data-outcome="crash">
+        <div class="game-over-emblem" id="game-over-emblem">!</div>
+        <div class="game-over-kicker" id="game-over-kicker">VEHICLE DESTROYED</div>
+        <h2 id="game-over-title">تصادف کردید!</h2>
+        <p id="game-over-description">ضربهٔ شدید خودرو را از کار انداخت. برای تلاش دوباره شروع مجدد را بزن.</p>
+        <div class="game-over-summary">
+          <span>سلامت خودرو</span>
+          <strong>0 <small>/ 100 HP</small></strong>
+        </div>
+        <button id="game-over-restart" class="primary-button" type="button">شروع مجدد بازی <span>↻</span></button>
+        <div class="game-over-footnote">CITY DRIVE · تلاش دوباره همیشه ممکن است</div>
+      </div>
+    </section>
+
     <div id="hud" class="hud hidden">
-      <div class="hud-brand"><span class="brand-symbol">CD</span><span>CITY DRIVE <small>ALPHA 0.8 · <span id="vehicle-name">SPORT COUPE</span></small></span></div>
+      <div class="hud-brand"><span class="brand-symbol">CD</span><span>CITY DRIVE <small>ALPHA 1.2.2 · <span id="vehicle-name">2000s SPORT COMPACT</span></small></span></div>
       <div class="hud-top-right">
-        <div class="status-pill"><span class="status-dot"></span> ULTRA · 4K TARGET</div>
-        <button id="vehicle-button" class="icon-button" title="تعویض خودرو (V)" aria-label="تعویض خودرو">🚘</button><button id="camera-button" class="icon-button" title="تغییر زاویه دوربین" aria-label="تغییر زاویه دوربین">◉</button>
+        <div id="mode-status" class="status-pill"><span class="status-dot"></span><span id="mode-status-label">CITY TRAFFIC</span></div>
+        <div id="wanted-panel" class="wanted-panel" data-wanted="0" aria-live="polite" aria-label="سطح تحت تعقیب">
+          <span class="wanted-caption">WANTED LEVEL</span>
+          <strong id="wanted-stars" class="wanted-stars" aria-label="۰ از ۵ ستاره">☆☆☆☆☆</strong>
+          <small id="wanted-level" class="wanted-level">CLEAN</small>
+        </div>
+        <button id="chase-button" class="chase-button" type="button" aria-pressed="false">جلب توجه پلیس · F</button>
+        <button id="camera-button" class="icon-button" title="تغییر زاویه دوربین" aria-label="تغییر زاویه دوربین">◉</button>
         <button id="pause-button" class="icon-button" title="توقف بازی" aria-label="توقف بازی">Ⅱ</button>
+      </div>
+      <div id="health-panel" class="health-panel" data-health-state="healthy" role="group" aria-label="سلامت خودرو">
+        <div class="health-panel-head">
+          <span class="health-title">سلامت خودرو <small>VEHICLE HP</small></span>
+          <strong id="health-value">100%</strong>
+        </div>
+        <div id="health-progress" class="health-track" role="progressbar" aria-label="سلامت خودرو" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <span id="health-fill"></span>
+        </div>
+        <div class="health-panel-foot">
+          <span id="health-status">بدنه سالم</span>
+          <span id="health-points">100 / 100 HP</span>
+        </div>
+      </div>
+      <div id="repair-prompt" class="repair-prompt" aria-live="polite" aria-label="تعمیرگاه خودرو">
+        <div class="repair-prompt-copy">
+          <span class="repair-prompt-kicker">AUTO SERVICE · CITY REPAIR</span>
+          <strong>تعمیرگاه خودرو</strong>
+          <small id="repair-uses-remaining">تعمیر رایگان باقی‌مانده: ۳ از ۳</small>
+          <small id="repair-prompt-hint">برای تعمیر، خودرو را متوقف کن.</small>
+        </div>
+        <button id="repair-use-button" type="button"><kbd>E</kbd><span>تعمیر کامل خودرو</span></button>
       </div>
       <div class="speed-panel">
         <div class="speed-number"><span id="speed-value">000</span><small>KM/H</small></div>
         <div class="speed-caption">سرعت لحظه‌ای</div>
       </div>
       <div class="minimap-frame"><canvas id="minimap" width="180" height="180"></canvas><span class="map-label">CITY MAP</span></div>
-      <div class="hud-bottom-left"><span class="key-hint">W A S D</span><span>W جلو · S عقب · A چپ · D راست</span><span class="hint-separator"></span><span class="key-hint">SPACE</span><span>ترمز دستی</span><span class="hint-separator"></span><span class="key-hint">C</span><span>دوربین / نمای داخل</span><span class="hint-separator"></span><span class="key-hint">V</span><span>تعویض خودرو</span></div>
+      <div class="hud-bottom-left"><span class="key-hint">W A S D</span><span>رانندگی</span><span class="hint-separator"></span><span class="key-hint">SPACE</span><span>دریفت / ترمز دستی</span><span class="hint-separator"></span><span class="key-hint">C</span><span>دوربین</span><span class="hint-separator"></span><span class="key-hint">F</span><span>تعقیب پلیس</span><span class="hint-separator"></span><span class="key-hint">H</span><span>بوق</span></div>
       <div id="toast" class="toast"></div>
     </div>
 
@@ -85,18 +140,20 @@
         <button data-control="right" aria-label="راست">▶</button>
       </div>
       <div class="touch-drive">
-        <button data-control="reverse" class="touch-brake" aria-label="دنده عقب">عقب</button>
-        <button data-control="brake" class="touch-brake" aria-label="ترمز دستی">ترمز</button>
-        <button data-control="forward" class="touch-forward" aria-label="حرکت جلو">جلو</button>
+        <button data-control="brake" class="touch-brake" aria-label="ترمز">ترمز</button>
+        <button data-control="handbrake" class="touch-handbrake" aria-label="ترمز دستی برای دریفت">دریفت</button>
+        <button id="touch-horn" class="touch-horn" type="button" aria-label="بوق">بوق</button>
+        <button data-control="forward" class="touch-forward" aria-label="گاز">گاز</button>
       </div>
     </div>
 
     <div id="error-message" class="error-message hidden">
       <strong>بازی بارگذاری نشد</strong>
-      <span id="error-details">خطای دقیق در این قسمت نمایش داده می‌شود. بازی اکنون WebGL 2 و WebGL 1 را بررسی می‌کند و بارگیری موتور را از چند CDN امتحان می‌کند.</span>
+      <span id="error-details">این نسخه فقط سه‌بعدی است و برای دریافت موتور Three.js به اتصال اینترنت نیاز دارد.</span>
       <button onclick="location.reload()" class="ghost-button">تلاش دوباره</button>
     </div>
   </main>
-  <script type="module" src="game.js?v=0.8.0"></script>
+  <script src="audio-manager.js?v=1.2.2-handbrake-drift-v1" defer></script>
+  <script src="bootstrap.js?v=1.2.2-handbrake-drift-v1" defer></script>
 </body>
 </html>
